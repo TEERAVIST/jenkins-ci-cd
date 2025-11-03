@@ -1,0 +1,36 @@
+# Dockerfile.agent
+# Base: Jenkins SSH agent (มี OpenSSH Server + Java + ผู้ใช้ 'jenkins')
+FROM jenkins/ssh-agent:jdk17
+
+USER root
+
+# พื้นฐานสำหรับงาน DevOps + Ansible + Docker CLI + ยูทิลิตี้ที่จำเป็น
+# - ansible จาก apt (รวม ansible-core)
+# - python3-venv, pip: เผื่อใช้ collections / modules เสริม
+# - git, rsync, jq, curl, unzip: ใช้บ่อยใน pipeline
+# - docker.io: ติดตั้ง Docker CLI (ง่ายสุดบน Debian/Ubuntu base)
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      python3 python3-venv python3-pip \
+      openssh-client \
+      ansible \
+      git rsync jq curl unzip \
+      iputils-ping ca-certificates \
+      docker.io \
+    && rm -rf /var/lib/apt/lists/*
+
+# ทำ symlink ให้ 'python' ชี้ไป python3 (บาง module/role ของ Ansible เรียก python)
+RUN if ! command -v python >/dev/null 2>&1; then ln -s /usr/bin/python3 /usr/local/bin/python; fi
+
+# โฟลเดอร์เก็บ client keys สำหรับไปเชื่อมต่อเครื่องลูกค้า (ไม่ไปทับ ~/.ssh)
+RUN mkdir -p /opt/ssh && chown -R jenkins:jenkins /opt/ssh && chmod 700 /opt/ssh
+
+# เตรียม workspace พื้นฐานสำหรับ ansible (optional)
+RUN mkdir -p /opt/ansible && chown -R jenkins:jenkins /opt/ansible
+
+# กลับไปใช้ user jenkins เพื่อให้ ssh-agent image ทำงานถูก permission
+USER jenkins
+
+# ค่านี้ช่วยตอนทดลอง (ปกติจะให้เปิด host key checking)
+# ENV ANSIBLE_HOST_KEY_CHECKING=False
+

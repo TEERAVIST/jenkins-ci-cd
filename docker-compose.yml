@@ -1,0 +1,38 @@
+version: '3.8'
+
+x-controller-vars: &controller-vars
+  JAVA_OPTS: "-Djenkins.install.runSetupWizard=true"
+
+services:
+  jenkins-controller:
+    image: jenkins/jenkins:lts
+    container_name: jenkins-controller
+    restart: always
+    ports:
+      - "127.0.0.1:8088:8080"     # บังคับ IPv4 เพื่อตัดเรื่อง ::1
+      # - "50000:50000"           # ไม่จำเป็นถ้าใช้ SSH agents
+    environment: *controller-vars
+    volumes:
+      - jenkins_home_data:/var/jenkins_home   # << ใช้ named volume แทน bind mount
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+
+  jenkins-deploy-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.agent
+    container_name: jenkins-deploy-agent
+    restart: always
+    user: root                                   # แก้ error /etc/environment: Permission denied
+    expose:
+      - "22"
+    environment:
+      JENKINS_AGENT_SSH_PUBKEY: ${JENKINS_AGENT_PUBKEY:-""}
+    volumes:
+      - ./ssh_keys:/opt/ssh:ro
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+    group_add:
+      - "${DOCKER_GID:-0}"
+
+volumes:
+  jenkins_home_data: {}
+

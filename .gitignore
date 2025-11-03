@@ -1,0 +1,4 @@
+.env
+agent_key
+agent_key.pub
+jenkins_home/
